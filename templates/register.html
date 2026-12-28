@@ -3,119 +3,623 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create Account - Translator</title>
-
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
-
+<title>Create Account — Real-Time Multilingual Translator</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+:root {
+    --bg-grad: linear-gradient(135deg, #4f46e5 0%, #7c3aed 48%, #ec4899 100%);
+    --card-bg: rgba(255, 255, 255, 0.14);
+    --panel-right: rgba(255, 255, 255, 0.94);
+    --text-main: #1e1b4b;
+    --text-muted: #64748b;
+    --input-bg: #f1f5f9;
+    --input-border: #e2e8f0;
+    --tab-bg: #e8ecf4;
+}
+
+body.dark-mode {
+    --bg-grad: linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #311042 100%);
+    --card-bg: rgba(255, 255, 255, 0.06);
+    --panel-right: rgba(15, 23, 42, 0.94);
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --input-bg: #1e293b;
+    --input-border: #334155;
+    --tab-bg: #1e293b;
+}
+
+* { box-sizing: border-box; }
+
 body {
     margin: 0;
-    font-family: 'Poppins', sans-serif;
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+    background: var(--bg-grad);
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100vh;
+    padding: 16px;
+    position: relative;
+    overflow-x: hidden;
+    transition: background 0.3s ease;
 }
 
-.card {
-    width: 440px;
-    backdrop-filter: blur(20px);
-    background: rgba(255, 255, 255, 0.15);
-    padding: 35px;
-    border-radius: 20px;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
-    color: white;
+.glyph-layer {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
 }
 
-.card h2 {
-    text-align: center;
+.glyph {
+    position: absolute;
+    color: rgba(255, 255, 255, 0.13);
+    font-weight: 800;
+    user-select: none;
+    animation: drift 14s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+    from { transform: translateY(0) rotate(-6deg); }
+    to   { transform: translateY(-22px) rotate(8deg); }
+}
+
+.theme-btn {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 20;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 1.05rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.theme-btn:hover {
+    transform: scale(1.08);
+    background: rgba(255,255,255,0.28);
+}
+
+.auth-shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 860px;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    border-radius: 26px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: var(--card-bg);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 28px 65px -15px rgba(15, 23, 42, 0.45);
+}
+
+.showcase {
+    padding: 36px 34px;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.brand-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-orb {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+}
+
+.brand-name {
+    font-size: 1.05rem;
     font-weight: 700;
+    line-height: 1.2;
+}
+
+.brand-sub {
+    font-size: 0.72rem;
+    opacity: 0.85;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.hero-copy h1 {
+    margin: 0 0 10px;
+    font-size: 1.7rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.hero-copy p {
+    margin: 0;
+    font-size: 0.86rem;
+    opacity: 0.9;
+    line-height: 1.5;
+}
+
+.live-preview {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 16px;
+    padding: 14px 16px;
+    min-height: 92px;
+    transition: opacity 0.3s ease;
+}
+
+.preview-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.9;
+    margin-bottom: 6px;
+}
+
+.live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+}
+
+.preview-src { font-size: 0.82rem; opacity: 0.88; }
+.preview-out { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.stat-box {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+}
+
+.stat-val { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+.stat-lbl { font-size: 0.68rem; opacity: 0.85; margin-top: 2px; }
+
+.form-panel {
+    background: var(--panel-right);
+    color: var(--text-main);
+    padding: 34px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--tab-bg);
     margin-bottom: 20px;
 }
 
-.btn {
-    width: 100%;
-    padding: 12px;
-    border-radius: 10px;
-    border: none;
-    font-weight: 600;
-    cursor: pointer;
-    transition: 0.3s;
-    margin-bottom: 10px;
-}
-
-.github {
-    background: #24292f;
-    color: white;
-}
-
-.github:hover {
-    background: #000;
-}
-
-.google {
-    background: white;
-    color: #444;
-}
-
-.google:hover {
-    background: #f1f1f1;
-}
-
-input {
-    width: 100%;
-    padding: 12px;
-    border-radius: 8px;
-    border: none;
-    margin-bottom: 15px;
-    outline: none;
-}
-
-.submit {
-    background: #00c6ff;
-    color: white;
-}
-
-.submit:hover {
-    background: #0072ff;
-}
-
-.small-text {
+.auth-tab {
     text-align: center;
-    font-size: 13px;
-    margin-top: 15px;
-    opacity: 0.9;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--text-muted);
+    transition: all 0.2s ease;
+}
+
+.auth-tab.active {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.form-heading { margin: 0 0 4px; font-size: 1.35rem; font-weight: 700; }
+.form-sub { margin: 0 0 16px; font-size: 0.82rem; color: var(--text-muted); }
+
+.flash-msg {
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 12px;
+    background: rgba(99, 102, 241, 0.12);
+    color: #4f46e5;
+    border: 1px solid rgba(99, 102, 241, 0.25);
+}
+
+.flash-msg.danger { background: rgba(239,68,68,0.12); color: #dc2626; border-color: rgba(239,68,68,0.28); }
+.flash-msg.warning { background: rgba(245,158,11,0.14); color: #b45309; border-color: rgba(245,158,11,0.3); }
+.flash-msg.success { background: rgba(16,185,129,0.12); color: #059669; border-color: rgba(16,185,129,0.28); }
+
+body.dark-mode .flash-msg.danger { color: #f87171; }
+body.dark-mode .flash-msg.warning { color: #fbbf24; }
+body.dark-mode .flash-msg.success { color: #34d399; }
+
+.oauth-row { display: flex; gap: 10px; margin-bottom: 12px; }
+
+.oauth-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.15s ease, border-color 0.2s ease;
+}
+
+.oauth-btn:hover { transform: translateY(-1px); border-color: #6366f1; }
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 10px 0 12px;
+}
+
+.divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--input-border);
+}
+
+.field { margin-bottom: 12px; }
+
+.field label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+}
+
+.input-wrap { position: relative; display: flex; align-items: center; }
+
+.input-icon {
+    position: absolute;
+    left: 12px;
+    color: var(--text-muted);
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+}
+
+.input-wrap input {
+    width: 100%;
+    padding: 11px 40px 11px 38px;
+    border-radius: 12px;
+    border: 1.5px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-wrap input:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.eye-btn {
+    position: absolute;
+    right: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 6px;
+    display: grid;
+    place-items: center;
+}
+
+.eye-btn:hover { color: #6366f1; }
+
+/* Password strength meter */
+.strength-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.strength-track {
+    flex: 1;
+    height: 5px;
+    border-radius: 99px;
+    background: var(--input-border);
+    overflow: hidden;
+}
+
+.strength-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    transition: width 0.25s ease, background 0.25s ease;
+}
+
+.strength-lbl {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.strength-lbl:empty {
+    display: none;
+}
+
+.submit-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 22px -6px rgba(99, 102, 241, 0.55);
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.submit-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 26px -6px rgba(99, 102, 241, 0.65);
+}
+
+.guest-link {
+    display: block;
+    margin-top: 14px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-decoration: none;
+}
+
+.guest-link strong { color: #6366f1; }
+.guest-link:hover { color: var(--text-main); }
+
+@media (max-width: 780px) {
+    .auth-shell {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+    }
+    .showcase { padding: 24px 22px 20px; gap: 14px; }
+    .hero-copy h1 { font-size: 1.35rem; }
+    .live-preview, .stat-grid { display: none; }
+    .form-panel { padding: 24px 22px; }
 }
 </style>
 </head>
-
 <body>
-
-<div class="card">
-    <h2>🌍 Create Translator Account</h2>
-
-    <a href="/login/github">
-        <button class="btn github">Continue with GitHub</button>
-    </a>
-
-    <a href="/login/google">
-        <button class="btn google">Continue with Google</button>
-    </a>
-
-    <hr style="border-color:rgba(255,255,255,0.3); margin:20px 0;">
-
-    <form method="post" action="/register">
-        <input name="username" placeholder="Username or Email" required>
-        <input type="password" name="password" placeholder="Password" required>
-        <button class="btn submit">Create Account</button>
-    </form>
-
-    <div class="small-text">
-        Already have an account?
-        <a href="/login" style="color:#fff; font-weight:600;">Sign in</a>
-    </div>
+<div class="glyph-layer" aria-hidden="true">
+    <span class="glyph" style="top:8%;left:6%;font-size:4.2rem;">అ</span>
+    <span class="glyph" style="top:18%;right:8%;font-size:3.8rem;animation-delay:-3s;">अ</span>
+    <span class="glyph" style="bottom:14%;left:12%;font-size:4rem;animation-delay:-5s;">あ</span>
+    <span class="glyph" style="bottom:10%;right:14%;font-size:3.6rem;animation-delay:-2s;">中</span>
+    <span class="glyph" style="top:52%;left:3%;font-size:3.2rem;animation-delay:-7s;">Δ</span>
+    <span class="glyph" style="top:44%;right:4%;font-size:3.4rem;animation-delay:-4s;">한</span>
 </div>
 
+<button id="themeToggle" class="theme-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">🌙</button>
+
+<main class="auth-shell">
+    <section class="showcase">
+        <div class="brand-row">
+            <div class="brand-orb" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/>
+                    <path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>
+                </svg>
+            </div>
+            <div>
+                <div class="brand-name">Multilingual Translator</div>
+                <div class="brand-sub">Real-Time Studio</div>
+            </div>
+        </div>
+
+        <div class="hero-copy">
+            <h1>Join and unlock<br>10× daily translation power.</h1>
+            <p>Upgrade from Guest (50/day) to a free account with 500 daily tokens, saved history &amp; PDF exports.</p>
+        </div>
+
+        <div class="live-preview" id="livePreview">
+            <div class="preview-tag"><span class="live-dot"></span> <span id="previewPair">English → Telugu</span></div>
+            <div class="preview-src" id="previewSrc">"Start translating in seconds."</div>
+            <div class="preview-out" id="previewOut">సెకన్లలో అనువాదం ప్రారంభించండి.</div>
+        </div>
+
+        <div class="stat-grid">
+            <div class="stat-box"><div class="stat-val">54+</div><div class="stat-lbl">Languages</div></div>
+            <div class="stat-box"><div class="stat-val">500</div><div class="stat-lbl">Daily Tokens</div></div>
+            <div class="stat-box"><div class="stat-val">PDF</div><div class="stat-lbl">Unicode Export</div></div>
+        </div>
+    </section>
+
+    <section class="form-panel">
+        <div class="auth-tabs" role="tablist">
+            <a href="/login" class="auth-tab">Sign In</a>
+            <a href="/register" class="auth-tab active">Create Account</a>
+        </div>
+
+        <h2 class="form-heading">Create your account</h2>
+        <p class="form-sub">Free forever — takes less than 15 seconds.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="flash-msg {{ category }}">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% if github_oauth_enabled or google_oauth_enabled %}
+        <div class="oauth-row">
+            {% if github_oauth_enabled %}
+            <a href="/login/github" class="oauth-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+                GitHub
+            </a>
+            {% endif %}
+            {% if google_oauth_enabled %}
+            <a href="/login/google" class="oauth-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29a7.18 7.18 0 0 1 0-4.58V6.62H1.29a11.98 11.98 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+                Google
+            </a>
+            {% endif %}
+        </div>
+        <div class="divider">or register with username</div>
+        {% endif %}
+
+        <form method="post" action="/register">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+                <label for="full_name">Full Name</label>
+                <div class="input-wrap">
+                    <span class="input-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+                    </span>
+                    <input id="full_name" name="full_name" minlength="2" maxlength="60" placeholder="Enter your full name" required autocomplete="name">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="username">Username or Email</label>
+                <div class="input-wrap">
+                    <span class="input-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </span>
+                    <input id="username" name="username" minlength="3" placeholder="Minimum 3 characters" required autocomplete="username">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <div class="input-wrap">
+                    <span class="input-icon">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <input id="password" type="password" name="password" minlength="6" placeholder="Minimum 6 characters" required autocomplete="new-password">
+                    <button type="button" class="eye-btn" data-target="password" aria-label="Show password">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                </div>
+                <div class="strength-row">
+                    <div class="strength-track"><div id="strengthFill" class="strength-fill"></div></div>
+                    <span id="strengthLbl" class="strength-lbl"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn">Create Free Account →</button>
+        </form>
+
+        <a href="/" class="guest-link">Want to test first? <strong>Continue as Guest (50/day)</strong></a>
+    </section>
+</main>
+
+<script>
+const themeBtn = document.getElementById('themeToggle');
+function applyTheme(dark) {
+    document.body.classList.toggle('dark-mode', dark);
+    themeBtn.textContent = dark ? '☀️' : '🌙';
+    localStorage.setItem('darkMode', dark ? 'true' : 'false');
+}
+applyTheme(localStorage.getItem('darkMode') === 'true');
+themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark-mode')));
+
+document.querySelectorAll('.eye-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        if (input) input.type = input.type === 'password' ? 'text' : 'password';
+    });
+});
+
+// Live password strength indicator
+const pwdInput = document.getElementById('password');
+const fill = document.getElementById('strengthFill');
+const lbl = document.getElementById('strengthLbl');
+pwdInput.addEventListener('input', () => {
+    const v = pwdInput.value;
+    let score = 0;
+    if (v.length >= 6) score++;
+    if (v.length >= 10) score++;
+    if (/[A-Z]/.test(v) && /[0-9]/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    if (!v) { fill.style.width = '0%'; lbl.textContent = ''; return; }
+    if (score <= 1) {
+        fill.style.width = '30%'; fill.style.background = '#ef4444'; lbl.textContent = 'Weak'; lbl.style.color = '#ef4444';
+    } else if (score <= 2) {
+        fill.style.width = '65%'; fill.style.background = '#f59e0b'; lbl.textContent = 'Fair'; lbl.style.color = '#f59e0b';
+    } else {
+        fill.style.width = '100%'; fill.style.background = '#10b981'; lbl.textContent = 'Strong'; lbl.style.color = '#10b981';
+    }
+});
+
+// Live multilingual preview cycler
+const samples = [
+    { pair: 'English → Telugu', src: '"Start translating in seconds."', out: 'సెకన్లలో అనువాదం ప్రారంభించండి.' },
+    { pair: 'English → Hindi', src: '"Voice & PDF ready."', out: 'आवाज़ और PDF के साथ तैयार।' },
+    { pair: 'English → Korean', src: '"Every script supported."', out: '모든 문자를 지원합니다.' },
+    { pair: 'English → French', src: '"Simple, fast, reliable."', out: 'Simple, rapide, fiable.' }
+];
+let idx = 0;
+setInterval(() => {
+    const box = document.getElementById('livePreview');
+    box.style.opacity = '0';
+    setTimeout(() => {
+        idx = (idx + 1) % samples.length;
+        document.getElementById('previewPair').textContent = samples[idx].pair;
+        document.getElementById('previewSrc').textContent = samples[idx].src;
+        document.getElementById('previewOut').textContent = samples[idx].out;
+        box.style.opacity = '1';
+    }, 300);
+}, 3200);
+</script>
 </body>
 </html>

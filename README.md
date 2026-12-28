@@ -1,61 +1,60 @@
-# Multilingual Translator
+# Multilingual Translator Studio
 
-## Overview
-The Multilingual Translator is a Flask web application that provides translation and transliteration services for multiple languages. It allows users to input text, select source and target languages, and receive translated text. The application also supports file import/export and text-to-speech functionality.
+An Aurora Glass Flask web application for fast, resilient multilingual translation across **54+ languages**, with automatic failover, Indic pronunciation, **Compare 3** side-by-side translation, **Back-Translation Confidence Verification**, voice input, learner-friendly slow speech, Unicode PDF export, and MongoDB/in-memory history.
 
-## Features
-- **Translation**: Translate text between various languages.
-- **Transliteration**: Convert text from one script to another.
-- **File Import/Export**: Upload text files for translation and download translated content as PDFs or text files.
-- **Voice Input**: Use voice recognition to input text for translation.
-- **Translation History**: Keep track of translation history per user session.
+## Highlights
+- **Single & Compare 3 Modes**: Translate into one language or compare **3 target languages simultaneously** (`POST /translate_multi`) with individual Copy, Speak, and pronunciation support.
+- **Back-Translation Verification (`✓ Verify`)**: Automatically back-translates output into the source language and calculates a meaning-preservation match score (`POST /verify_translation`).
+- **Smart Failover + Cache**: Uses `GoogleTranslator` first with automatic cooldown and **MyMemory API** fallback (`autodetect` + chunking) plus an in-memory cache so translations keep working even under rate limits.
+- **Indic Pronunciation (`IAST`)**: Displays clean romanized pronunciation alongside Indic translations when **Transliterate** is checked.
+- **Quick Phrasebook & Favorites**: Built-in starter phrases across 8 categories, live history search, click-to-load history drawer, and **★ Starred** favorites persisted in `localStorage`.
+- **Voice Input & Learner TTS**: Browser speech-to-text input plus server-side `gTTS` playback with **`1×` / `0.7×` slow mode**.
+- **Documents & Unicode PDFs**: Drag-and-drop `.pdf`/`.txt` import and Unicode `.pdf` export powered by `fpdf2` and bundled Noto Sans fonts (including Telugu, Devanagari, and Simplified Chinese).
+- **Aurora Glass UI**: Responsive `100vh` studio workspace with drifting script watermarks, light/dark modes, toast notifications, and matching split-panel glassmorphism `/login` & `/register` pages with password strength meter and optional Google/GitHub OAuth.
 
-## Technologies Used
-- **Flask**: A lightweight WSGI web application framework for Python.
-- **MongoDB**: A NoSQL database used for storing translation history.
-- **gTTS**: Google Text-to-Speech library for converting text to audio.
-- **FPDF**: A library for generating PDF documents.
-
-## Installation
-1. Clone the repository:
-   ```
-   git clone <repository-url>
-   cd multilingual-translator
-   ```
-
-2. Set up a virtual environment:
-   ```
-   python -m venv venv
-   source venv/bin/activate  # On Windows use `venv\Scripts\activate`
-   ```
-
-3. Install the required dependencies:
-   ```
-   pip install -r requirements.txt
-   ```
-
-4. Set up environment variables:
-   Create a `.env` file in the root directory and add your MongoDB URI and secret key:
-   ```
-   MONGO_URI=<your_mongo_uri>
-   SECRET_KEY=<your_secret_key>
-   ```
-
-## Running the Application
-To run the application locally, use the following command:
+## Local Setup
+```bash
+git clone https://github.com/jukantiabhilash10/multilingual-translator.git
+cd multilingual-translator
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
+
+Create a `.env` file (optional — falls back to in-memory storage & temporary secret key locally):
+```env
+SECRET_KEY=your-secret-key
+MONGO_URI=mongodb+srv://...
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+GITHUB_CLIENT_ID=...
+GITHUB_CLIENT_SECRET=...
+FLASK_ENV=development
+```
+
+Run locally:
+```bash
 python app.py
 ```
-The application will be accessible at `http://127.0.0.1:5000/`.
+Open `http://127.0.0.1:5000` (or set `PORT=5050` if port `5000` is in use).
 
-## Testing
-Unit tests for the translation functionality can be found in the `tests` directory. To run the tests, use:
-```
-pytest tests/test_translate.py
-```
+## Deploy to Vercel
+This repository includes `vercel.json`, `api/index.py`, and `.vercelignore` (and skips disk file logging on read-only serverless filesystems).
 
-## Contributing
-Contributions are welcome! Please open an issue or submit a pull request for any enhancements or bug fixes.
+1. Push/import this GitHub repo in [Vercel](https://vercel.com/new).
+2. Add environment variables in **Project Settings → Environment Variables**:
+   - `SECRET_KEY` (required for persistent sessions)
+   - `MONGO_URI` (recommended — serverless instances don't share in-memory storage)
+   - Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
+3. Deploy — Vercel automatically builds `api/index.py` and serves `static/`.
+
+## Tests
+```bash
+pytest tests/test_translate.py -v
+```
 
 ## License
-This project is licensed under the MIT License. See the LICENSE file for more details.
+MIT

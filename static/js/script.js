@@ -1,653 +1,675 @@
-$(document).ready(function() {
-    // --- CSRF Token Setup ---
-    let csrfToken = '';
-    
-    // Try to get CSRF token from meta tag or generate a new session
-    function initCSRFToken() {
-        // Make an initial request to get the CSRF token
-        $.ajax({
-            url: '/get_csrf_token',
-            method: 'GET',
-            success: function(response) {
-                csrfToken = response.csrf_token;
+$(document).ready(function () {
+    // --- CSRF Setup ---
+    let csrfToken = $('meta[name="csrf-token"]').attr('content') || '';
+
+    function initCSRF() {
+        $.get('/get_csrf_token', function (res) {
+            if (res && res.csrf_token) {
+                csrfToken = res.csrf_token;
                 $('meta[name="csrf-token"]').attr('content', csrfToken);
-            },
-            error: function() {
-                console.warn('Could not retrieve CSRF token');
             }
         });
     }
-    
-    function getCSRFToken() {
-        return csrfToken || $('meta[name="csrf-token"]').attr('content') || '';
-    }
+    initCSRF();
 
-    // Initialize CSRF token on page load
-    initCSRFToken();
-
-    // --- Setup AJAX to include CSRF token in all requests ---
     $.ajaxSetup({
-        beforeSend: function(xhr, settings) {
+        beforeSend: function (xhr, settings) {
             if (!(/^http:/.test(settings.url) || /^https:/.test(settings.url))) {
-                // Only add CSRF token for relative URLs
-                const token = getCSRFToken();
-                if (token) {
-                    xhr.setRequestHeader("X-CSRFToken", token);
-                }
+                const token = csrfToken || $('meta[name="csrf-token"]').attr('content') || '';
+                if (token) xhr.setRequestHeader('X-CSRFToken', token);
             }
         }
     });
 
-    // --- Splash Screen & Main Container ---
-    $('#getStartedBtn').on('click', function() {
-        $('#splashScreen').fadeOut(400, function() {
-            $('#main-flex-container').fadeIn(400);
+    // --- Safe HTML Escaping ---
+    function escapeHtml(val) {
+        return $('<div>').text(val == null ? '' : String(val)).html();
+    }
+
+    // --- Toast Notifications ---
+    function toast(message, type = 'info', ms = 3600) {
+        const $el = $('<div>').addClass(`toast toast-${type}`).text(message);
+        $('#toastContainer').append($el);
+        setTimeout(() => $el.fadeOut(220, function () { $(this).remove(); }), ms);
+    }
+    const showError = (m) => toast(m, 'error', 4800);
+    const showWarning = (m) => toast(m, 'warning', 4000);
+    const showSuccess = (m) => toast(m, 'success', 2400);
+
+    // --- Theme Toggle (docks cleanly into topbar when app opens) ---
+    const $themeBtn = $('#darkModeToggle');
+    function dockThemeBtn(inApp) {
+        if (inApp) {
+            $('body').addClass('app-active');
+            $('#themeSlot').replaceWith($themeBtn);
+        }
+    }
+    function setDark(enabled) {
+        $('body').toggleClass('dark-mode', enabled);
+        $themeBtn.text(enabled ? '☀️' : '🌙');
+        localStorage.setItem('darkMode', enabled ? 'true' : 'false');
+    }
+    setDark(localStorage.getItem('darkMode') === 'true');
+    if ($('body').hasClass('app-active')) {
+        dockThemeBtn(true);
+    }
+    $themeBtn.on('click', () => setDark(!$('body').hasClass('dark-mode')));
+
+    // --- Splash Preview Cycler ---
+    const samples = [
+        { pair: 'English → Telugu', src: '"Good morning, friend!"', out: 'శుభోదయం, మిత్రమా!', pron: 'śubhodayaṃ, mitramā!' },
+        { pair: 'English → Hindi', src: '"Speak without borders."', out: 'बिना सीमाओं के बोलें।', pron: 'binā sīmāoṃ ke boleṃ.' },
+        { pair: 'English → Japanese', src: '"One world, many voices."', out: 'ひとつの世界、多くの声。', pron: 'Hitotsu no sekai, ōku no koe.' },
+        { pair: 'English → Spanish', src: '"Translate in seconds."', out: 'Traduce en segundos.', pron: 'Instant AI + fallback' }
+    ];
+    let spIdx = 0;
+    const spTimer = setInterval(function () {
+        if (!$('#splashScreen').is(':visible')) return;
+        const $card = $('#splashPreview');
+        $card.css('opacity', '0');
+        setTimeout(() => {
+            spIdx = (spIdx + 1) % samples.length;
+            $('#spPair').text(samples[spIdx].pair);
+            $('#spSrc').text(samples[spIdx].src);
+            $('#spOut').text(samples[spIdx].out);
+            $('#spPron').text(samples[spIdx].pron);
+            $card.css('opacity', '1');
+        }, 280);
+    }, 3400);
+
+    // --- Enter Main Studio ---
+    $('#getStartedBtn').on('click', function () {
+        clearInterval(spTimer);
+        $('#splashScreen').fadeOut(240, function () {
+            dockThemeBtn(true);
+            $('#main-flex-container').css('display', 'flex').hide().fadeIn(240);
+            $('#inputText').trigger('focus');
         });
     });
 
-    // --- Sidebar ---
-    const sidebar = $('#sidebar-history');
-    const translatorApp = $('#translatorApp');
-    const toggleSidebarBtn = $('#toggleSidebarBtn');
-    const toggleSidebarIcon = $('#toggleSidebarIcon');
-    let sidebarVisible = localStorage.getItem('sidebarVisible') === 'true';
+    // --- Slide-Over History Drawer ---
+    const $drawer = $('#sidebar-history');
+    const $backdrop = $('#drawerBackdrop');
+    let historyCache = [];
 
-    function setSidebarVisible(visible) {
-        if (visible) {
-            sidebar.show();
-            toggleSidebarIcon.text('«');
-            translatorApp.removeClass('sidebar-closed');
-        } else {
-            sidebar.hide();
-            toggleSidebarIcon.text('»');
-            translatorApp.addClass('sidebar-closed');
-        }
-        // keep the outer state variable in sync so next toggle works
-        sidebarVisible = !!visible;
-        localStorage.setItem('sidebarVisible', sidebarVisible.toString());
+    function openDrawer() {
+        $drawer.addClass('open');
+        $backdrop.addClass('open');
+        fetchHistory();
+    }
+    function closeDrawer() {
+        $drawer.removeClass('open');
+        $backdrop.removeClass('open');
     }
 
-    setSidebarVisible(sidebarVisible);
-    toggleSidebarBtn.on('click', () => setSidebarVisible(!sidebarVisible));
+    $('#toggleSidebarBtn').on('click', () => $drawer.hasClass('open') ? closeDrawer() : openDrawer());
+    $('#closeSidebarBtn, #drawerBackdrop').on('click', closeDrawer);
+    $(document).on('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeDrawer();
+            $('#downloadMenu').removeClass('open');
+            $('#downloadDropdown').attr('aria-expanded', 'false');
+        }
+    });
 
-    // --- Translation ---
-    $('#translateBtn').on('click', function() {
+    // --- Counter & Shortcut ---
+    function updateCounter() {
+        const val = $('#inputText').val() || '';
+        const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+        $('#inputCounter').text(`${val.length} / 5000 · ${words} word${words === 1 ? '' : 's'}`);
+    }
+    $('#inputText').on('input', updateCounter);
+    $('#inputText').on('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            $('#translateBtn').click();
+        }
+    });
+    updateCounter();
+
+    // --- Badges ---
+    function setBadges(provider, detected) {
+        const $p = $('#providerChip');
+        const $d = $('#detectedChip');
+        if (provider) {
+            const labelMap = { google: 'Google', mymemory: 'MyMemory', cache: 'Cached', identity: 'Direct' };
+            $p.attr('class', `chip chip-${provider}`).text(labelMap[provider] || provider).show();
+        } else {
+            $p.hide();
+        }
+        if (detected && $('#langFrom').val() === 'Auto-Detect') {
+            $d.text(`Detected: ${detected.toUpperCase()}`).show();
+        } else {
+            $d.hide();
+        }
+    }
+
+    function renderTokens(remaining, limit) {
+        $('#tokensRemaining').text(remaining);
+        $('#tokensLimit').text(limit);
+        const pct = limit > 0 ? Math.max(0, Math.min(100, (remaining / limit) * 100)) : 0;
+        $('#tokenProgressBar').css('width', pct + '%');
+        $('#tokenDisplay').attr('title', `${limit - remaining}/${limit} tokens used today`);
+    }
+
+    // --- Mode State (Single vs Compare 3) ---
+    let appMode = 'single';
+    let slowSpeech = false;
+    let historyFilterTab = 'all';
+    const STAR_KEY = 'mm_starred_keys';
+
+    function getStarred() {
+        try { return JSON.parse(localStorage.getItem(STAR_KEY) || '[]'); } catch (e) { return []; }
+    }
+    function saveStarred(arr) {
+        localStorage.setItem(STAR_KEY, JSON.stringify(arr));
+    }
+    function entryKey(it) {
+        return `${it.source_lang_name || it.source_lang}|${it.target_lang_name || it.target_lang}|${it.source_text}|${it.translated_text}`;
+    }
+
+    function setMode(mode) {
+        appMode = mode;
+        const isCompare = mode === 'compare';
+        $('#modeSingleBtn').toggleClass('active', !isCompare);
+        $('#modeCompareBtn').toggleClass('active', isCompare);
+        $('#langTo').closest('.lang-slot').css('opacity', isCompare ? '0.45' : '1');
+        $('#langTo').prop('disabled', isCompare);
+        $('#outputText, #singleOutFoot, #verifyStrip, #pronStrip').toggle(!isCompare);
+        $('#compareGrid').css('display', isCompare ? 'flex' : 'none');
+        $('#outPaneTitle').text(isCompare ? 'Compare 3 Languages' : 'Translation');
+        $('#translateBtn').html(`${isCompare ? 'Compare All' : 'Translate'} ${arrowSvg}`);
+    }
+    $('#modeSingleBtn').on('click', () => setMode('single'));
+    $('#modeCompareBtn').on('click', () => setMode('compare'));
+
+    // --- Quick Phrasebook ---
+    const quickPhrases = [
+        { cat: 'Greeting', text: 'Hello, how are you doing today?' },
+        { cat: 'Travel', text: 'Could you please show me the way to the station?' },
+        { cat: 'Food', text: 'What is the most popular dish here?' },
+        { cat: 'Work', text: 'I will share the project update by this evening.' },
+        { cat: 'Emergency', text: 'Please help me, I need a doctor urgently.' },
+        { cat: 'Polite', text: 'Thank you so much for your kind help!' },
+        { cat: 'Shopping', text: 'How much does this cost?' },
+        { cat: 'Learning', text: 'Could you please speak a little slower?' }
+    ];
+    const $pMenu = $('#phraseMenu');
+    quickPhrases.forEach(p => {
+        const $b = $(`<button type="button" class="phrase-item"><small>${escapeHtml(p.cat)}</small><span>${escapeHtml(p.text)}</span></button>`);
+        $b.on('click', () => {
+            $('#inputText').val(p.text);
+            updateCounter();
+            $pMenu.removeClass('open');
+            showSuccess(`Loaded "${p.cat}" phrase.`);
+        });
+        $pMenu.append($b);
+    });
+    $('#phrasesBtn').on('click', (e) => {
+        e.stopPropagation();
+        $pMenu.toggleClass('open');
+    });
+    $(document).on('click', () => $pMenu.removeClass('open'));
+
+    // --- Translate (Single OR Compare 3) ---
+    const arrowSvg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" x2="19" y1="12" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+
+    $('#translateBtn').on('click', function () {
         const text = $('#inputText').val();
-        const langFrom = $('#langFrom').val();
-        const langTo = $('#langTo').val();
-        const enableTransliteration = $('#transliterateCheckbox').is(':checked');
-        const $btn = $(this);
-
         if (!text.trim()) {
-            showError('Please enter text to translate.');
+            showWarning('Please enter text to translate.');
+            $('#inputText').trigger('focus');
+            return;
+        }
+        const $btn = $(this);
+        $btn.prop('disabled', true).html('<span class="spinner"></span> Translating...');
+
+        if (appMode === 'compare') {
+            const targets = [$('#cmpLang0').val(), $('#cmpLang1').val(), $('#cmpLang2').val()];
+            $.ajax({
+                url: '/translate_multi',
+                method: 'POST',
+                data: {
+                    text: text,
+                    lang_from: $('#langFrom').val(),
+                    targets: targets.join(',')
+                },
+                success: function (res) {
+                    (res.results || []).forEach((r, i) => {
+                        if (r.error) {
+                            $(`#cmpOut${i}`).text('Error: ' + r.error);
+                            $(`#cmpPron${i}`).text('');
+                        } else {
+                            $(`#cmpOut${i}`).text(r.translated_text);
+                            $(`#cmpPron${i}`).text(r.pronunciation || '');
+                        }
+                    });
+                    if (res.detected_lang) setBadges(null, res.detected_lang);
+                    if (typeof res.tokens_remaining === 'number' && typeof res.tokens_limit === 'number') {
+                        renderTokens(res.tokens_remaining, res.tokens_limit);
+                    }
+                    showSuccess('Compared across 3 languages!');
+                },
+                error: function (xhr) {
+                    let msg = 'Multi-translation failed.';
+                    try { const p = JSON.parse(xhr.responseText); msg = p.message || p.error || msg; } catch (e) {}
+                    showError(msg);
+                },
+                complete: function () {
+                    $btn.prop('disabled', false).html(`Compare All ${arrowSvg}`);
+                }
+            });
             return;
         }
 
-        // Show loading state
-        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2" style="width:16px; height:16px;"></span>Translating...');
-
+        $('#verifyStrip').hide().empty();
         $.ajax({
             url: '/translate',
             method: 'POST',
             data: {
                 text: text,
-                lang_from: langFrom,
-                lang_to: langTo,
-                transliterate: enableTransliteration
+                lang_from: $('#langFrom').val(),
+                lang_to: $('#langTo').val(),
+                transliterate: $('#transliterateCheckbox').is(':checked')
             },
-            success: function(response) {
-                if (response.translated_text) {
-                    $('#outputText').val(response.translated_text);
+            success: function (res) {
+                if (res && res.translated_text) {
+                    $('#outputText').val(res.translated_text);
+                    setBadges(res.provider, res.detected_lang);
+
+                    const lines = [];
+                    if (res.input_transliterated) lines.push(`<div><strong>Script</strong>${escapeHtml(res.input_transliterated)}</div>`);
+                    if (res.output_transliteration) lines.push(`<div><strong>Pronunciation</strong>${escapeHtml(res.output_transliteration)}</div>`);
+                    if (lines.length) $('#pronStrip').html(lines.join('')).show();
+                    else $('#pronStrip').hide().empty();
+
+                    if (typeof res.tokens_remaining === 'number' && typeof res.tokens_limit === 'number') {
+                        renderTokens(res.tokens_remaining, res.tokens_limit);
+                    } else {
+                        fetchTokens();
+                    }
                     fetchHistory();
-                    updateTokenDisplay();
-                    // Show token warning if present
-                    if (response.warning) {
-                        showWarning(response.warning);
-                    }
+                    if (res.warning) showWarning(res.warning);
                 } else {
-                    showError(response.error || 'An unknown error occurred.');
+                    showError((res && res.error) || 'Translation failed.');
                 }
             },
-            error: function(xhr) {
-                // Check if it's a token limit error
-                if (xhr.status === 429) {
-                    try {
-                        const response = JSON.parse(xhr.responseText);
-                        showError('⚠️ ' + (response.message || 'Token limit exceeded.'));
-                        updateTokenDisplay();
-                    } catch (e) {
-                        showError('Token limit exceeded. Please register for more translations or try again tomorrow.');
-                    }
-                } else {
-                    showError('An error occurred while communicating with the server.');
-                }
+            error: function (xhr) {
+                let msg = '';
+                try {
+                    const p = JSON.parse(xhr.responseText);
+                    msg = p.message || p.details || p.error || '';
+                } catch (e) {}
+                showError(msg || 'Could not reach the translation server.');
+                if (xhr.status === 429) fetchTokens();
             },
-            complete: function() {
-                $btn.prop('disabled', false).html('Translate');
+            complete: function () {
+                $btn.prop('disabled', false).html(`Translate ${arrowSvg}`);
             }
         });
     });
 
-    // --- Transliteration ---
-    $('#transliterateBtn').on('click', function() {
-        const text = $('#inputText').val();
-        const langTo = $('#langTo').val(); // Transliterate to the target language
-        const $btn = $(this);
+    // --- Compare Card Copy & Speak ---
+    $(document).on('click', '.cmp-copy', function () {
+        const i = $(this).data('slot');
+        const txt = $(`#cmpOut${i}`).text();
+        if (!txt || txt === '—') return;
+        navigator.clipboard && navigator.clipboard.writeText(txt);
+        showSuccess(`Copied ${$(`#cmpLang${i}`).val()}!`);
+    });
+    $(document).on('click', '.cmp-speak', function () {
+        const i = $(this).data('slot');
+        const txt = $(`#cmpOut${i}`).text();
+        if (!txt || txt === '—') return;
+        playTTS(txt, $(`#cmpLang${i}`).val(), null);
+    });
 
-        if (!text.trim()) {
-            showError('Please enter text to transliterate.');
+    // --- Back-Translate Confidence Verify ---
+    $('#verifyBtn').on('click', function () {
+        const src = $('#inputText').val();
+        const out = $('#outputText').val();
+        if (!src.trim() || !out.trim()) {
+            showWarning('Translate something first to verify accuracy.');
             return;
         }
-
-        $btn.prop('disabled', true).text('Transliterating...');
-
+        const $btn = $(this).prop('disabled', true).text('Checking...');
         $.ajax({
-            url: '/transliterate',
+            url: '/verify_translation',
             method: 'POST',
             data: {
-                text: text,
-                lang_to: langTo
+                source_text: src,
+                translated_text: out,
+                source_lang: $('#langFrom').val(),
+                target_lang: $('#langTo').val()
             },
-            success: function(response) {
-                if (response.transliterated_text) {
-                    $('#inputText').val(response.transliterated_text);
-                    updateTokenDisplay();
-                } else {
-                    showError(response.error || 'An unknown error occurred.');
-                }
+            success: function (res) {
+                const c = res.confidence || 0;
+                const cls = c >= 75 ? 'score-high' : (c >= 45 ? 'score-mid' : 'score-low');
+                $('#verifyStrip').html(
+                    `<span class="score-pill ${cls}">${c}% Match</span><span><strong>Back-check:</strong> ${escapeHtml(res.back_translated)}</span>`
+                ).show();
             },
-            error: function() {
-                showError('An error occurred while communicating with the server.');
-                updateTokenDisplay();
-            },
-            complete: function() {
-                $btn.prop('disabled', false).text('Transliterate');
-            }
+            error: () => showError('Verification failed.'),
+            complete: () => $btn.prop('disabled', false).text('✓ Verify')
         });
     });
 
-    // --- History ---
+    // --- Speech Speed Toggle ---
+    $('#speedBtn').on('click', function () {
+        slowSpeech = !slowSpeech;
+        $(this).toggleClass('slow-on', slowSpeech).text(slowSpeech ? '0.7×' : '1×');
+        showSuccess(slowSpeech ? 'Slow learner speech ON.' : 'Normal speech speed.');
+    });
+
+    // --- History, Favorites & Live Search ---
+    function renderHistory(items) {
+        const $list = $('#translation-history-list').empty();
+        const starred = getStarred();
+        if (!items || !items.length) {
+            $list.append(`<li class="history-empty">${historyFilterTab === 'starred' ? 'No starred favorites yet. Tap ☆ on any item!' : 'No matching translations yet.'}</li>`);
+            return;
+        }
+        items.forEach(function (item) {
+            const key = entryKey(item);
+            const isStar = starred.includes(key);
+            const fromL = escapeHtml(item.source_lang_name || (item.source_lang || '').toUpperCase());
+            const toL = escapeHtml(item.target_lang_name || (item.target_lang || '').toUpperCase());
+            const src = escapeHtml(item.source_text);
+            const tgt = escapeHtml(item.translated_text);
+            const ts = escapeHtml(item.timestamp ? new Date(item.timestamp).toLocaleString() : '');
+            const $li = $(`
+                <li class="history-item" title="Click to load into editor">
+                    <div class="h-row-top">
+                        <div class="h-langs">${fromL} → ${toL}</div>
+                        <button type="button" class="star-btn ${isStar ? 'starred' : ''}" title="Save favorite">${isStar ? '★' : '☆'}</button>
+                    </div>
+                    <div class="h-src">${src}</div>
+                    <div class="h-tgt">${tgt}</div>
+                    <div class="h-time">${ts}</div>
+                </li>
+            `);
+            $li.find('.star-btn').on('click', function (e) {
+                e.stopPropagation();
+                let list = getStarred();
+                if (list.includes(key)) list = list.filter(k => k !== key);
+                else list.push(key);
+                saveStarred(list);
+                filterHistory();
+            });
+            $li.on('click', function () {
+                setMode('single');
+                $('#inputText').val(item.source_text || '');
+                $('#outputText').val(item.translated_text || '');
+                if (item.source_lang_name) $('#langFrom').val(item.source_lang_name);
+                if (item.target_lang_name) $('#langTo').val(item.target_lang_name);
+                updateCounter();
+                closeDrawer();
+                showSuccess('Loaded from history.');
+            });
+            $list.append($li);
+        });
+    }
+
+    function filterHistory() {
+        const q = ($('#historySearch').val() || '').trim().toLowerCase();
+        const starred = getStarred();
+        let rows = historyCache;
+        if (historyFilterTab === 'starred') {
+            rows = rows.filter(it => starred.includes(entryKey(it)));
+        }
+        if (q) {
+            rows = rows.filter(it =>
+                (it.source_text || '').toLowerCase().includes(q) ||
+                (it.translated_text || '').toLowerCase().includes(q) ||
+                (it.source_lang_name || '').toLowerCase().includes(q) ||
+                (it.target_lang_name || '').toLowerCase().includes(q)
+            );
+        }
+        renderHistory(rows);
+    }
+    $('#historySearch').on('input', filterHistory);
+    $('#hTabAll').on('click', () => { historyFilterTab = 'all'; $('#hTabAll').addClass('active'); $('#hTabStar').removeClass('active'); filterHistory(); });
+    $('#hTabStar').on('click', () => { historyFilterTab = 'starred'; $('#hTabStar').addClass('active'); $('#hTabAll').removeClass('active'); filterHistory(); });
+
     function fetchHistory() {
-        $.get('/history', function(data) {
-            const historyList = $('#translation-history-list');
-            historyList.empty();
-            
-            // Handle paginated response format
-            const entries = data.entries || (Array.isArray(data) ? data : []);
-            
-            if (entries && entries.length > 0) {
-                entries.forEach(function(item) {
-                    const listItem = `
-                        <li class="list-group-item">
-                            <span style="font-weight:600; color:#6366f1;">${item.source_lang_name || item.source_lang.toUpperCase()}</span> →
-                            <span style="font-weight:600; color:#f472b6;">${item.target_lang_name || item.target_lang.toUpperCase()}</span><br>
-                            <span style="color:#3730a3;">${item.source_text}</span> →
-                            <span style="color:#27ae60;">${item.translated_text}</span><br>
-                            <span style="font-size:0.85em; color:#888;">${new Date(item.timestamp).toLocaleString()}</span>
-                        </li>`;
-                    historyList.append(listItem);
-                });
-            } else {
-                historyList.append('<li class="list-group-item">No translation history found.</li>');
-            }
-        }).fail(function() {
-            const historyList = $('#translation-history-list');
-            historyList.empty();
-            historyList.append('<li class="list-group-item">Failed to load history.</li>');
-        });
+        $.get('/history', function (data) {
+            historyCache = data.entries || (Array.isArray(data) ? data : []);
+            filterHistory();
+        }).fail(() => $('#translation-history-list').html('<li class="history-empty">Failed to load history.</li>'));
     }
 
-    // --- Dark Mode ---
-    const darkModeToggle = $('#darkModeToggle');
-    const darkModeIcon = $('#darkModeIcon');
-    let darkMode = localStorage.getItem('darkMode') === 'true';
+    // --- Copy ---
+    $('#copyBtn').on('click', function () {
+        const txt = $('#outputText').val();
+        if (!txt.trim()) { showWarning('Nothing to copy yet.'); return; }
+        const $btn = $(this);
+        const done = () => {
+            $btn.addClass('copied');
+            $('#copyLabel').text('Copied!');
+            setTimeout(() => { $btn.removeClass('copied'); $('#copyLabel').text('Copy'); }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(done).catch(() => { $('#outputText').select(); document.execCommand('copy'); done(); });
+        } else {
+            $('#outputText').select(); document.execCommand('copy'); done();
+        }
+    });
 
-    function setDarkMode(enabled) {
-        $('body').toggleClass('dark-mode', enabled);
-        darkModeIcon.text(enabled ? '☀️' : '🌙');
-        localStorage.setItem('darkMode', enabled.toString());
-    }
-
-    setDarkMode(darkMode);
-    darkModeToggle.on('click', () => setDarkMode(!$('body').hasClass('dark-mode')));
-
-    // --- Utility Functions ---
-    $('#clearAllBtn').on('click', function() {
+    // --- Clear ---
+    $('#clearAllBtn').on('click', function () {
         $('#inputText, #outputText').val('');
+        $('#pronStrip, #verifyStrip').hide().empty();
+        $('#cmpOut0, #cmpOut1, #cmpOut2').text('—');
+        $('#cmpPron0, #cmpPron1, #cmpPron2').text('');
+        $('#fileName').hide().text('');
+        setBadges(null, null);
+        updateCounter();
     });
 
-    function showError(message) {
-        // Simple alert for now, can be styled later
-        alert(message);
-    }
-    
-    function showWarning(message) {
-        // Show warning in a non-blocking way
-        console.warn(message);
-        // Optionally show as toast or notification
-        const div = $('<div>')
-            .css({
-                position: 'fixed',
-                top: '80px',
-                right: '24px',
-                background: '#fff3cd',
-                color: '#856404',
-                padding: '12px 16px',
-                borderRadius: '6px',
-                border: '1px solid #ffc107',
-                zIndex: 9999,
-                maxWidth: '300px',
-                fontSize: '0.9rem',
-                fontWeight: '600'
-            })
-            .text(message);
-        $('body').append(div);
-        setTimeout(() => div.fadeOut(300, function() { $(this).remove(); }), 4000);
-    }
-    
-    // --- Import / Download Handlers ---
-    // Click import button -> open hidden file input
-    $('#importFileBtn').on('click', function(e) {
-        e.preventDefault();
-        $('#fileInput').click();
-    });
-
-    // When a file is selected, POST it to the appropriate endpoint
-    $('#fileInput').on('change', function() {
-        const file = this.files[0];
+    // --- Import PDF / TXT (Click & Drag-Drop) ---
+    function uploadDoc(file) {
         if (!file) return;
+        const ext = (file.name || '').split('.').pop().toLowerCase();
+        if (ext !== 'pdf' && ext !== 'txt') {
+            showError('Only PDF and TXT files are supported.');
+            return;
+        }
         const fd = new FormData();
         fd.append('file', file);
-
-        const ext = (file.name || '').split('.').pop().toLowerCase();
-        const url = ext === 'pdf' ? '/import_pdf' : '/import_txt';
-
-        // Disable import button while uploading
-        const $btn = $('#importFileBtn');
-        $btn.prop('disabled', true).text('Importing...');
-
+        $('#fileName').text(file.name).show();
+        $('#importFileBtn').prop('disabled', true);
         $.ajax({
-            url: url,
+            url: ext === 'pdf' ? '/import_pdf' : '/import_txt',
             method: 'POST',
             data: fd,
             processData: false,
             contentType: false,
-            success: function(resp) {
-                if (resp && resp.content) {
-                    $('#inputText').val(resp.content);
+            success: function (res) {
+                if (res && res.content) {
+                    $('#inputText').val(res.content);
+                    updateCounter();
+                    showSuccess(`Imported ${file.name}`);
                 } else {
-                    showError(resp && resp.error ? resp.error : 'Failed to import file.');
+                    showError((res && res.error) || 'Import failed.');
                 }
             },
-            error: function(xhr) {
-                let msg = 'File import failed.';
-                try { msg = xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : msg; } catch(e) {}
-                showError(msg);
+            error: function (xhr) {
+                showError((xhr.responseJSON && xhr.responseJSON.error) || 'File import failed.');
             },
-            complete: function() {
-                $btn.prop('disabled', false).text('Import');
-                // clear file input so same file can be re-selected later
+            complete: function () {
+                $('#importFileBtn').prop('disabled', false);
                 $('#fileInput').val('');
             }
         });
+    }
+    $('#importFileBtn').on('click', () => $('#fileInput').click());
+    $('#fileInput').on('change', function () { if (this.files[0]) uploadDoc(this.files[0]); });
+
+    const $inPane = $('#inputPane');
+    $inPane.on('dragover dragenter', (e) => { e.preventDefault(); e.stopPropagation(); $inPane.addClass('drag-over'); });
+    $inPane.on('dragleave dragend drop', (e) => { e.preventDefault(); e.stopPropagation(); $inPane.removeClass('drag-over'); });
+    $inPane.on('drop', (e) => {
+        const files = e.originalEvent.dataTransfer && e.originalEvent.dataTransfer.files;
+        if (files && files[0]) uploadDoc(files[0]);
     });
 
-    // Download translated text as a plain .txt file (client-side)
-    $('#downloadTextBtn').on('click', function(e) {
-        e.preventDefault();
-        const translated = $('#outputText').val();
-        if (!translated || !translated.trim()) {
-            showError('No translated text to download.');
-            return;
-        }
+    // --- Export Dropdown ---
+    $('#downloadDropdown').on('click', function (e) {
+        e.stopPropagation();
+        const open = $('#downloadMenu').toggleClass('open').hasClass('open');
+        $(this).attr('aria-expanded', open.toString());
+    });
+    $(document).on('click', () => { $('#downloadMenu').removeClass('open'); $('#downloadDropdown').attr('aria-expanded', 'false'); });
 
-        const blob = new Blob([translated], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'translated_text.txt';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+    $('#downloadTextBtn').on('click', function () {
+        const txt = $('#outputText').val();
+        if (!txt.trim()) { showWarning('No translated text to download.'); return; }
+        const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+        const a = document.createElement('a'); a.href = url; a.download = 'translated_text.txt';
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     });
 
-    // Download translated PDF (server endpoint expected to return PDF blob)
-    $('#downloadPdfBtn').on('click', function(e) {
-        e.preventDefault();
+    $('#downloadPdfBtn').on('click', function () {
         const text = $('#inputText').val() || '';
         const translated = $('#outputText').val() || '';
-        const source_lang = $('#langFrom').val() || '';
-        const target_lang = $('#langTo').val() || '';
-
+        if (!text.trim() && !translated.trim()) { showWarning('Nothing to export yet.'); return; }
         const fd = new FormData();
-        fd.append('text', text);
-        fd.append('translated_text', translated);
-        fd.append('source_lang', source_lang);
-        fd.append('target_lang', target_lang);
+        fd.append('text', text); fd.append('translated_text', translated);
+        fd.append('source_lang', $('#langFrom').val()); fd.append('target_lang', $('#langTo').val());
+        toast('Generating PDF...', 'info', 2000);
+        $.ajax({
+            url: '/download_translated_pdf', method: 'POST', data: fd,
+            processData: false, contentType: false, xhrFields: { responseType: 'blob' },
+            success: (data, s, xhr) => {
+                const url = URL.createObjectURL(new Blob([data], { type: xhr.getResponseHeader('Content-Type') || 'application/pdf' }));
+                const a = document.createElement('a'); a.href = url; a.download = 'translated_text.pdf';
+                document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+            },
+            error: () => showError('Failed to generate PDF.')
+        });
+    });
 
-        const $btn = $(this);
+    $('#downloadHistoryPdfBtn').on('click', function () {
+        const $btn = $(this); const old = $btn.html();
         $btn.prop('disabled', true).text('Preparing PDF...');
-
         $.ajax({
-            url: '/download_translated_pdf',
-            method: 'POST',
-            data: fd,
-            processData: false,
-            contentType: false,
-            xhrFields: { responseType: 'blob' },
-            success: function(data, status, xhr) {
-                // Create a blob from the returned data and trigger download
-                const contentType = xhr.getResponseHeader('Content-Type') || 'application/pdf';
-                const blob = new Blob([data], { type: contentType });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'translated_text.pdf';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
+            url: '/download_history_pdf', method: 'GET', xhrFields: { responseType: 'blob' },
+            success: (data, s, xhr) => {
+                const url = URL.createObjectURL(new Blob([data], { type: xhr.getResponseHeader('Content-Type') || 'application/pdf' }));
+                const a = document.createElement('a'); a.href = url; a.download = 'translation_history.pdf';
+                document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
             },
-            error: function(xhr) {
-                let msg = 'Failed to download PDF.';
-                try { msg = xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : msg; } catch(e) {}
-                showError(msg);
-            },
-            complete: function() {
-                $btn.prop('disabled', false).text('Download as PDF');
-            }
+            error: () => showError('Failed to download history PDF.'),
+            complete: () => $btn.prop('disabled', false).html(old)
         });
     });
 
-    // Download translation history PDF (server endpoint expected to return PDF blob)
-    $('#downloadHistoryPdfBtn').on('click', function(e) {
-        e.preventDefault();
-        const $btn = $(this);
-        $btn.prop('disabled', true).text('Preparing...');
-
-        $.ajax({
-            url: '/download_history_pdf',
-            method: 'GET',
-            xhrFields: { responseType: 'blob' },
-            success: function(data, status, xhr) {
-                const contentType = xhr.getResponseHeader('Content-Type') || 'application/pdf';
-                const blob = new Blob([data], { type: contentType });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'translation_history.pdf';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-            },
-            error: function(xhr) {
-                showError('Failed to download history PDF.');
-            },
-            complete: function() {
-                $btn.prop('disabled', false).text('Download History PDF');
-            }
-        });
-    });
-
-    // --- Voice Input & Speak (Text-to-Speech) ---
-    // Minimal language name -> BCP47 code map for common languages; extend as needed
-    const langCodeMap = {
-        'Afrikaans': 'af',
-        'Albanian': 'sq',
-        'Amharic': 'am',
-        'Arabic': 'ar',
-        'Armenian': 'hy',
-        'Azerbaijani': 'az',
-        'Bengali': 'bn',
-        'Bulgarian': 'bg',
-        'Catalan': 'ca',
-        'Chinese (simplified)': 'zh-CN',
-        'Chinese (traditional)': 'zh-TW',
-        'Croatian': 'hr',
-        'Czech': 'cs',
-        'Danish': 'da',
-        'Dutch': 'nl',
-        'English': 'en',
-        'Estonian': 'et',
-        'Filipino': 'fil',
-        'Finnish': 'fi',
-        'French': 'fr',
-        'German': 'de',
-        'Greek': 'el',
-        'Gujarati': 'gu',
-        'Hebrew': 'he',
-        'Hindi': 'hi',
-        'Hungarian': 'hu',
-        'Indonesian': 'id',
-        'Italian': 'it',
-        'Japanese': 'ja',
-        'Kannada': 'kn',
-        'Korean': 'ko',
-        'Malay': 'ms',
-        'Malayalam': 'ml',
-        'Marathi': 'mr',
-        'Nepali': 'ne',
-        'Polish': 'pl',
-        'Portuguese': 'pt',
-        'Punjabi': 'pa',
-        'Romanian': 'ro',
-        'Russian': 'ru',
-        'Serbian': 'sr',
-        'Sinhala': 'si',
-        'Slovak': 'sk',
-        'Spanish': 'es',
-        'Swahili': 'sw',
-        'Swedish': 'sv',
-        'Tamil': 'ta',
-        'Telugu': 'te',
-        'Thai': 'th',
-        'Turkish': 'tr',
-        'Urdu': 'ur',
-        'Vietnamese': 'vi',
-        'Xhosa': 'xh',
-        'Zulu': 'zu',
-        'Auto-Detect': 'en'
+    // --- Voice Input ---
+    const bcpMap = {
+        'Arabic': 'ar', 'Bengali': 'bn', 'Chinese (simplified)': 'zh-CN', 'Chinese (traditional)': 'zh-TW',
+        'Dutch': 'nl', 'English': 'en-US', 'French': 'fr', 'German': 'de', 'Greek': 'el', 'Gujarati': 'gu',
+        'Hebrew': 'he', 'Hindi': 'hi', 'Indonesian': 'id', 'Italian': 'it', 'Japanese': 'ja',
+        'Kannada': 'kn', 'Korean': 'ko', 'Malayalam': 'ml', 'Marathi': 'mr', 'Nepali': 'ne',
+        'Polish': 'pl', 'Portuguese': 'pt', 'Punjabi': 'pa', 'Russian': 'ru', 'Spanish': 'es',
+        'Tamil': 'ta', 'Telugu': 'te', 'Thai': 'th', 'Turkish': 'tr', 'Urdu': 'ur', 'Vietnamese': 'vi',
+        'Auto-Detect': 'en-US'
     };
+    let listening = false, rec = null;
 
-    let recognizing = false;
-    let recognition = null;
-
-    $('#voiceInputBtn').on('click', function() {
-        // Check browser support
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            showError('Speech recognition is not supported in this browser. Use Chrome or Edge.');
-            return;
-        }
-
-        // If already recognizing, stop
-        if (recognizing && recognition) {
-            recognition.stop();
-            return;
-        }
-
-        // Create a new recognition instance
-        recognition = new SpeechRecognition();
-        const selectedLang = $('#langFrom').val();
-        recognition.lang = langCodeMap[selectedLang] || 'en-US';
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
-
-        recognition.onstart = function() {
-            recognizing = true;
-            $('#voiceInputBtn').text('Listening...');
+    $('#voiceInputBtn').on('click', function () {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { showError('Speech recognition requires Chrome or Edge.'); return; }
+        if (listening && rec) { rec.stop(); return; }
+        rec = new SR();
+        rec.lang = bcpMap[$('#langFrom').val()] || 'en-US';
+        rec.interimResults = false;
+        rec.onstart = () => { listening = true; $('#voiceInputBtn').addClass('listening'); $('#voiceLabel').text('Listening...'); };
+        rec.onresult = (ev) => {
+            let t = '';
+            for (let i = ev.resultIndex; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+            const cur = $('#inputText').val() || '';
+            $('#inputText').val((cur ? cur + ' ' : '') + t);
+            updateCounter();
         };
-
-        recognition.onresult = function(event) {
-            // Concatenate all results
-            let transcript = '';
-            for (let i = event.resultIndex; i < event.results.length; ++i) {
-                transcript += event.results[i][0].transcript;
-            }
-            // Append to the input textarea (preserve existing text)
-            const current = $('#inputText').val() || '';
-            $('#inputText').val((current ? current + ' ' : '') + transcript);
-        };
-
-        recognition.onerror = function(evt) {
-            console.error('Speech recognition error', evt);
-            showError('Speech recognition error: ' + (evt.error || 'unknown'));
-        };
-
-        recognition.onend = function() {
-            recognizing = false;
-            $('#voiceInputBtn').text('Voice Input');
-        };
-
-        try {
-            recognition.start();
-        } catch (err) {
-            console.error('Recognition start error', err);
-            showError('Could not start speech recognition.');
-        }
+        rec.onerror = (ev) => showError('Voice error: ' + (ev.error || 'unknown'));
+        rec.onend = () => { listening = false; $('#voiceInputBtn').removeClass('listening'); $('#voiceLabel').text('Voice'); };
+        try { rec.start(); } catch (e) { showError('Could not start microphone.'); }
     });
 
-    // Speak translated text (TTS)
-    // Ensure voices are loaded
-    let availableVoices = [];
-    function loadVoices() {
-        availableVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-    }
-    if (window.speechSynthesis) {
-        loadVoices();
-        window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-
-    $('#speakBtn').on('click', function() {
-        const text = $('#outputText').val();
-        if (!text || !text.trim()) {
-            showError('No translated text to speak.');
-            return;
+    // --- Speak / TTS (supports slow learner mode & Compare cards) ---
+    function playTTS(text, langTo, $btn) {
+        if (window.currentAudio && !window.currentAudio.paused) {
+            window.currentAudio.pause(); window.currentAudio.currentTime = 0; window.currentAudio = null;
+            $('#speakBtn').prop('disabled', false).removeClass('speaking');
+            $('#speakLabel').text('Speak');
+            if ($btn) return;
         }
-
-        const targetLang = $('#langTo').val();
-        
-        // Use server-side gTTS for better language support
+        if (!text || !text.trim()) { showWarning('No translated text to speak.'); return; }
+        if ($btn) { $btn.prop('disabled', true); $('#speakLabel').text('Loading...'); }
         $.ajax({
-            url: '/speak',
-            type: 'POST',
-            data: {
-                text: text,
-                lang_to: targetLang
-            },
-            xhrFields: {
-                responseType: 'blob'
-            },
-            success: function(data) {
-                // Create audio player and play the response
-                const audioUrl = URL.createObjectURL(data);
-                const audio = new Audio(audioUrl);
-                
-                $('#speakBtn').text('Stop');
-                
-                audio.onplay = function() {
-                    $('#speakBtn').text('Stop');
-                };
-                
-                audio.onended = function() {
-                    $('#speakBtn').text('Speak Translated Text');
-                    URL.revokeObjectURL(audioUrl);
-                };
-                
-                audio.onerror = function() {
-                    $('#speakBtn').text('Speak Translated Text');
-                    showError('Error playing audio.');
-                    URL.revokeObjectURL(audioUrl);
-                };
-                
-                // If already playing, stop
-                if (window.currentAudio && !window.currentAudio.paused) {
-                    window.currentAudio.pause();
-                    window.currentAudio.currentTime = 0;
-                    $('#speakBtn').text('Speak Translated Text');
-                    return;
-                }
-                
+            url: '/speak', method: 'POST', data: { text: text, lang_to: langTo, slow: slowSpeech },
+            xhrFields: { responseType: 'blob' },
+            success: function (data) {
+                const url = URL.createObjectURL(data);
+                const audio = new Audio(url);
                 window.currentAudio = audio;
-                audio.play().catch(function(err) {
-                    console.error('Audio play error:', err);
-                    $('#speakBtn').text('Speak Translated Text');
-                    showError('Failed to play audio: ' + err.message);
-                });
+                audio.onplay = () => { if ($btn) { $btn.prop('disabled', false).addClass('speaking'); $('#speakLabel').text('Stop'); } };
+                audio.onended = () => { window.currentAudio = null; $('#speakBtn').prop('disabled', false).removeClass('speaking'); $('#speakLabel').text('Speak'); URL.revokeObjectURL(url); };
+                audio.onerror = () => { window.currentAudio = null; $('#speakBtn').prop('disabled', false).removeClass('speaking'); $('#speakLabel').text('Speak'); showError('Audio playback failed.'); URL.revokeObjectURL(url); };
+                audio.play().catch((e) => { window.currentAudio = null; $('#speakBtn').prop('disabled', false).removeClass('speaking'); $('#speakLabel').text('Speak'); showError('Play error: ' + e.message); URL.revokeObjectURL(url); });
             },
-            error: function(xhr, status, error) {
-                $('#speakBtn').text('Speak Translated Text');
-                console.error('TTS error:', error);
-                try {
-                    const response = JSON.parse(xhr.responseText);
-                    showError('Error: ' + (response.details || response.error || 'Unknown error'));
-                } catch (e) {
-                    showError('Error during speech synthesis: ' + error);
-                }
-            }
-        });
-    });
-
-    // Initial Load
-    fetchHistory();
-    
-    // --- Token Management ---
-    function updateTokenDisplay() {
-        $.ajax({
-            url: '/token_status',
-            method: 'GET',
-            success: function(response) {
-                const remaining = response.tokens_remaining;
-                const limit = response.tokens_limit;
-                const percentUsed = response.percent_used;
-                
-                $('#tokensRemaining').text(remaining);
-                $('#tokensLimit').text(limit);
-                
-                // Update progress bar
-                const progressPercent = (100 - percentUsed);
-                $('#tokenProgressBar').css('width', progressPercent + '%');
-                
-                // Update username display and badge
-                if (response.is_registered) {
-                    $('#usernameDisplay').text(response.username || 'Registered User');
-                    $('#registeredBadge').show();
-                    $('#guestBadge').hide();
+            error: function (xhr) {
+                $('#speakBtn').prop('disabled', false).removeClass('speaking');
+                $('#speakLabel').text('Speak');
+                if (xhr.response instanceof Blob) {
+                    xhr.response.text().then(t => {
+                        try { showError(JSON.parse(t).error || 'Speech synthesis failed.'); }
+                        catch (e) { showError('Speech synthesis failed.'); }
+                    });
                 } else {
-                    $('#usernameDisplay').text('');
-                    $('#guestBadge').show();
-                    $('#registeredBadge').hide();
+                    showError('Speech synthesis failed.');
                 }
-                
-                // Add tooltip for more info
-                const status = `${limit - remaining}/${limit} tokens used today`;
-                $('#tokenDisplay').attr('title', status);
-            },
-            error: function() {
-                console.error('Failed to fetch token status');
             }
         });
     }
-    
-    // Update tokens every 5 seconds and when page loads
-    updateTokenDisplay();
-    setInterval(updateTokenDisplay, 5000);
 
-    // --- Swap Languages Button ---
-    $('#swapLangBtn').on('click', function() {
-        // Swap the selected languages
-        const langFromSelect = $('#langFrom');
-        const langToSelect = $('#langTo');
-        const tempLang = langFromSelect.val();
-        langFromSelect.val(langToSelect.val());
-        langToSelect.val(tempLang);
+    $('#speakBtn').on('click', () => playTTS($('#outputText').val(), $('#langTo').val(), $('#speakBtn')));
 
-        // Swap the input and output text areas
-        const inputText = $('#inputText').val();
-        const outputText = $('#outputText').val();
-        $('#inputText').val(outputText);
-        $('#outputText').val(inputText);
+    // --- Swap Languages ---
+    $('#swapLangBtn').on('click', function () {
+        const $f = $('#langFrom'), $t = $('#langTo');
+        if ($f.val() === 'Auto-Detect') {
+            showWarning('Choose a specific source language before swapping.');
+            return;
+        }
+        const tmp = $f.val(); $f.val($t.val()); $t.val(tmp);
+        const inT = $('#inputText').val(), outT = $('#outputText').val();
+        $('#inputText').val(outT); $('#outputText').val(inT);
+        $('#pronStrip').hide().empty();
+        setBadges(null, null);
+        updateCounter();
     });
+
+    // --- Tokens & Profile Pill ---
+    function fetchTokens() {
+        $.get('/token_status', function (res) {
+            renderTokens(res.tokens_remaining, res.tokens_limit);
+            if (res.is_registered) {
+                const dName = res.display_name || res.username || 'User';
+                const init = res.initial || dName.charAt(0).toUpperCase();
+                $('#usernameDisplay').text(dName).show();
+                $('#profileAvatar').text(init);
+                $('#profilePill').css('display', 'inline-flex');
+                $('#registeredBadge').show(); $('#guestBadge').hide();
+            } else {
+                $('#usernameDisplay').text('').hide();
+                $('#profilePill').hide();
+                $('#guestBadge').show(); $('#registeredBadge').hide();
+            }
+        });
+    }
+
+    fetchHistory();
+    fetchTokens();
+    setInterval(fetchTokens, 30000);
 });

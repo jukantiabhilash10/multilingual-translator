@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile — Multilingual Translator</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg-grad: linear-gradient(135deg, #4f46e5 0%, #7c3aed 48%, #ec4899 100%);
+    --card-bg: rgba(255, 255, 255, 0.94);
+    --text-main: #1e1b4b;
+    --text-muted: #64748b;
+    --surface: #f1f5f9;
+    --border: #e2e8f0;
+}
+
+body.dark-mode {
+    --bg-grad: linear-gradient(135deg, #0b1020 0%, #1e1b4b 52%, #3b0764 100%);
+    --card-bg: rgba(15, 23, 42, 0.94);
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --surface: #1e293b;
+    --border: #334155;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Poppins', system-ui, sans-serif;
+    background: var(--bg-grad);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    color: var(--text-main);
+    position: relative;
+}
+
+.glyph-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.glyph {
+    position: absolute;
+    color: rgba(255, 255, 255, 0.12);
+    font-weight: 800;
+    user-select: none;
+}
+
+.theme-btn {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 20;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.2);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+
+.profile-card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    background: var(--card-bg);
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 32px 28px;
+    box-shadow: 0 28px 65px -16px rgba(15, 23, 42, 0.45);
+}
+
+.profile-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+    color: #fff;
+    font-size: 1.9rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 12px 24px -6px rgba(99, 102, 241, 0.5);
+}
+
+.head-info h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.head-info p {
+    margin: 2px 0 6px;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    word-break: break-all;
+}
+
+.pro-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+body.dark-mode .pro-badge { color: #34d399; }
+
+.flash-msg {
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 14px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.flash-msg.danger { background: rgba(239,68,68,0.12); color: #dc2626; border-color: rgba(239,68,68,0.3); }
+body.dark-mode .flash-msg { color: #34d399; }
+body.dark-mode .flash-msg.danger { color: #f87171; }
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 10px;
+    text-align: center;
+}
+
+.stat-val {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.stat-lbl {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.quota-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+}
+
+.quota-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.quota-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.quota-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+}
+
+.edit-form label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.edit-row {
+    display: flex;
+    gap: 8px;
+}
+
+.edit-row input {
+    flex: 1;
+    padding: 10px 13px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.88rem;
+    outline: none;
+}
+
+.edit-row input:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.btn-grad {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.meta-line {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin-top: 14px;
+    text-align: center;
+}
+
+.actions-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.action-link {
+    text-align: center;
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-main);
+}
+
+.action-link.primary {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    border: none;
+    color: #fff;
+}
+
+.action-link.danger {
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+@media (max-width: 480px) {
+    .profile-card { padding: 24px 18px; }
+    .profile-head { flex-direction: column; text-align: center; }
+    .stats-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .edit-row { flex-direction: column; }
+    .actions-row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="glyph-layer" aria-hidden="true">
+    <span class="glyph" style="top:8%;left:6%;font-size:4rem;">అ</span>
+    <span class="glyph" style="top:18%;right:8%;font-size:3.6rem;">अ</span>
+    <span class="glyph" style="bottom:12%;left:12%;font-size:3.8rem;">あ</span>
+    <span class="glyph" style="bottom:8%;right:12%;font-size:3.4rem;">中</span>
+</div>
+
+<button id="themeToggle" class="theme-btn" type="button" title="Toggle dark mode">🌙</button>
+
+<main class="profile-card">
+    <div class="profile-head">
+        <div class="avatar">{{ initial }}</div>
+        <div class="head-info">
+            <h1>{{ display_name }}</h1>
+            <p>{{ username }}</p>
+            <span class="pro-badge">✓ Registered &bull; {{ tokens_limit }} tokens/day</span>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash-msg {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="stats-grid">
+        <div class="stat-box">
+            <div class="stat-val">{{ tokens_remaining }}</div>
+            <div class="stat-lbl">Tokens Left</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-val">{{ tokens_used }}</div>
+            <div class="stat-lbl">Used Today</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-val">{{ total_translations }}</div>
+            <div class="stat-lbl">Saved History</div>
+        </div>
+    </div>
+
+    <div class="quota-box">
+        <div class="quota-top">
+            <span>Daily Translation Quota</span>
+            <span>{{ tokens_remaining }} / {{ tokens_limit }}</span>
+        </div>
+        <div class="quota-track">
+            <div class="quota-fill" style="width: {{ percent_left }}%;"></div>
+        </div>
+    </div>
+
+    <form class="edit-form" method="post" action="/profile">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="full_name">Display Name</label>
+        <div class="edit-row">
+            <input id="full_name" name="full_name" value="{{ display_name }}" minlength="2" maxlength="60" required>
+            <button type="submit" class="btn-grad">Save Name</button>
+        </div>
+    </form>
+
+    <div class="meta-line">Member since {{ member_since }}</div>
+
+    <div class="actions-row">
+        <a href="/" class="action-link primary">← Back to Translator</a>
+        <a href="/logout" class="action-link danger">Logout</a>
+    </div>
+</main>
+
+<script>
+const themeBtn = document.getElementById('themeToggle');
+function applyTheme(dark) {
+    document.body.classList.toggle('dark-mode', dark);
+    themeBtn.textContent = dark ? '☀️' : '🌙';
+    localStorage.setItem('darkMode', dark ? 'true' : 'false');
+}
+applyTheme(localStorage.getItem('darkMode') === 'true');
+themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark-mode')));
+</script>
+</body>
+</html>
